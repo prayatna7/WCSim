@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>World Cup 2026 Simulator</title>
+<style>
+body {
+    font-family: Arial, sans-serif;
+    background: #0b0f1a;
+    color: white;
+    text-align: center;
+    margin: 0;
+    padding: 20px;
+}
+
+h1 {
+    color: gold;
+}
+
+.group-container {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+}
+
+.group {
+    background: #1c2333;
+    margin: 10px;
+    padding: 15px;
+    border-radius: 12px;
+    width: 320px;
+    box-shadow: 0 0 10px rgba(255,255,255,0.1);
+}
+
+.match {
+    margin: 6px 0;
+    font-size: 14px;
+}
+
+button {
+    margin: 2px;
+    padding: 4px 8px;
+    cursor: pointer;
+    border: none;
+    border-radius: 4px;
+}
+
+button:hover {
+    opacity: 0.8;
+}
+
+table {
+    width: 100%;
+    margin-top: 10px;
+    font-size: 12px;
+    border-collapse: collapse;
+}
+
+th, td {
+    border: 1px solid #333;
+    padding: 4px;
+}
+
+.knockout {
+    margin-top: 30px;
+    padding: 10px;
+    background: #111827;
+    border-radius: 10px;
+}
+</style>
+</head>
+
+<body>
+
+<h1>🏆 FIFA World Cup 2026 Simulator</h1>
+
+<div class="group-container" id="groups"></div>
+
+<div class="knockout">
+    <h2>⚔️ Knockout Stage</h2>
+    <div id="knockout"></div>
+</div>
+
+<script>
+// ---------------------- DATA ----------------------
+const groupsData = {
+  A: ["Qatar", "Ecuador", "Senegal", "Netherlands"],
+  B: ["England", "USA", "Iran", "Wales"],
+  C: ["Argentina", "Mexico", "Poland", "Saudi Arabia"],
+  D: ["France", "Denmark", "Tunisia", "Australia"]
+};
+
+// ---------------------- STATE ----------------------
+let standings = {};
+let results = {};
+
+// ---------------------- INIT ----------------------
+function init() {
+    const container = document.getElementById("groups");
+
+    Object.keys(groupsData).forEach(group => {
+        let teams = groupsData[group];
+
+        standings[group] = {};
+        results[group] = [];
+
+        teams.forEach(t => {
+            standings[group][t] = {
+                pts: 0,
+                gf: 0,
+                ga: 0,
+                gd: 0
+            };
+        });
+
+        const div = document.createElement("div");
+        div.className = "group";
+
+        div.innerHTML = `
+            <h3>Group ${group}</h3>
+            ${generateMatches(group, teams)}
+            <div id="table-${group}"></div>
+        `;
+
+        container.appendChild(div);
+    });
+
+    updateAllTables();
+}
+
+// ---------------------- MATCH GENERATION ----------------------
+function generateMatches(group, teams) {
+    let html = "";
+
+    for (let i = 0; i < teams.length; i++) {
+        for (let j = i + 1; j < teams.length; j++) {
+            html += `
+            <div class="match">
+                ${teams[i]} vs ${teams[j]}
+                <button onclick="playMatch('${group}','${teams[i]}','${teams[j]}',1)">1</button>
+                <button onclick="playMatch('${group}','${teams[i]}','${teams[j]}',0)">D</button>
+                <button onclick="playMatch('${group}','${teams[i]}','${teams[j]}',2)">2</button>
+            </div>`;
+        }
+    }
+
+    return html;
+}
+
+// ---------------------- MATCH ENGINE ----------------------
+function playMatch(group, A, B, result) {
+    let scoreA = Math.floor(Math.random() * 5);
+    let scoreB = Math.floor(Math.random() * 5);
+
+    if (result === 1) scoreA = Math.max(scoreA, scoreB + 1);
+    if (result === 2) scoreB = Math.max(scoreB, scoreA + 1);
+    if (result === 0) scoreA = scoreB;
+
+    updateStats(group, A, B, scoreA, scoreB);
+    updateAllTables();
+    updateKnockout();
+}
+
+// ---------------------- STATS ----------------------
+function updateStats(group, A, B, a, b) {
+    let g = standings[group];
+
+    g[A].gf += a;
+    g[A].ga += b;
+    g[B].gf += b;
+    g[B].ga += a;
+
+    g[A].gd = g[A].gf - g[A].ga;
+    g[B].gd = g[B].gf - g[B].ga;
+
+    if (a > b) g[A].pts += 3;
+    else if (b > a) g[B].pts += 3;
+    else {
+        g[A].pts += 1;
+        g[B].pts += 1;
+    }
+}
+
+// ---------------------- TABLE ----------------------
+function updateAllTables() {
+    Object.keys(standings).forEach(group => {
+        let table = Object.entries(standings[group])
+            .sort((a,b) => b[1].pts - a[1].pts || b[1].gd - a[1].gd);
+
+        let html = `
+        <table>
+        <tr>
+            <th>Team</th><th>Pts</th><th>GD</th>
+        </tr>`;
+
+        table.forEach(t => {
+            html += `
+            <tr>
+                <td>${t[0]}</td>
+                <td>${t[1].pts}</td>
+                <td>${t[1].gd}</td>
+            </tr>`;
+        });
+
+        html += `</table>`;
+
+        document.getElementById(`table-${group}`).innerHTML = html;
+    });
+}
+
+// ---------------------- KNOCKOUT ----------------------
+function getTopTwo(group) {
+    return Object.entries(standings[group])
+        .sort((a,b) => b[1].pts - a[1].pts || b[1].gd - a[1].gd)
+        .slice(0,2)
+        .map(x => x[0]);
+}
+
+function updateKnockout() {
+    let qualified = [];
+
+    Object.keys(groupsData).forEach(g => {
+        qualified.push(...getTopTwo(g));
+    });
+
+    let html = "";
+
+    for (let i = 0; i < qualified.length; i += 2) {
+        html += `
+        <div class="match">
+            ${qualified[i]} vs ${qualified[i+1]}
+            <button onclick="alert('${qualified[i]} wins!')">A</button>
+            <button onclick="alert('${qualified[i+1]} wins!')">B</button>
+        </div>`;
+    }
+
+    document.getElementById("knockout").innerHTML = html;
+}
+
+// ---------------------- START ----------------------
+init();
+</script>
+
+</body>
+</html>
